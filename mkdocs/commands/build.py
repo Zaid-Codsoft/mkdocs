@@ -148,9 +148,11 @@ def _populate_page(page: Page, config: MkDocsConfig, files: Files, dirty: bool =
     """Read page content from docs_dir and render Markdown."""
     config._current_page = page
     try:
-        # When --dirty is used, only read the page if the file has been modified since the
-        # previous build of the output.
+        # When --dirty is used, only render the page if the file has been modified since the
+        # previous build of the output. The source is still read so that the page has a
+        # title when other pages render it in the nav.
         if dirty and not page.file.is_modified():
+            page.read_source(config)
             return
 
         # Run the `pre_page` plugin event

@@ -345,8 +345,8 @@ class BuildTests(PathAssertionMixin, unittest.TestCase):
         file = File('index.md', cfg.docs_dir, cfg.site_dir, cfg.use_directory_urls)
         page = Page('Foo', file, cfg)
         build._populate_page(page, cfg, Files([file]), dirty=True)
-        # Content is empty as file read was skipped
-        self.assertEqual(page.markdown, None)
+        # The source is read so the page has a title, but rendering is skipped
+        self.assertEqual(page.markdown, 'page content')
         self.assertEqual(page.content, None)
 
     @tempdir(files={'index.md': 'new page content'})
@@ -537,6 +537,20 @@ class BuildTests(PathAssertionMixin, unittest.TestCase):
         self.assertPathNotExists(site_dir, 'empty.md')
         self.assertPathNotExists(site_dir, '.hidden')
         self.assertPathNotExists(site_dir, '.git/hidden')
+
+    @tempdir(files={'index.md': '# Welcome\n', 'about.md': '# About Us\n'})
+    @tempdir()
+    def test_dirty_build_keeps_titles_of_unmodified_pages_in_nav(self, site_dir, docs_dir):
+        build.build(load_config(docs_dir=docs_dir, site_dir=site_dir))
+
+        Path(docs_dir, 'code.md').write_text('# Code\n', encoding='utf-8')
+        with self.assertLogs('mkdocs', level='WARNING'):
+            build.build(load_config(docs_dir=docs_dir, site_dir=site_dir), dirty=True)
+
+        html = Path(site_dir, 'code', 'index.html').read_text(encoding='utf-8')
+        self.assertIn('Welcome', html)
+        self.assertIn('About Us', html)
+        self.assertNotIn('>None</a>', html)
 
     @tempdir(files={'index.md': 'page content'})
     @tempdir()
